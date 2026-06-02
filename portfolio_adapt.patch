@@ -1,0 +1,2228 @@
+diff --git a/package.json b/package.json
+index 692379f..6ef6792 100644
+--- a/package.json
++++ b/package.json
+@@ -7,8 +7,9 @@
+     "preview": "vite preview",
+     "typecheck": "vue-tsc -b"
+   },
+   "dependencies": {
+     "gsap": "^3.13.0",
++    "lenis": "^1.3.11",
+     "three": "^0.181.0",
+     "vue": "^3.5.22",
+     "vue-router": "^4.5.0"
+diff --git a/src/App.vue b/src/App.vue
+index 51714cc..b90c639 100644
+--- a/src/App.vue
++++ b/src/App.vue
+@@ -1,84 +1,112 @@
+ <script setup lang="ts">
+-import { ref, onMounted, onUnmounted } from "vue"
+-import { RouterView } from "vue-router"
+-import { three } from "./three"
+-import { animations } from "./animations"
+-import { renderer } from "./three/core/renderer"
+-import { usePreloader } from "./composables/usePreloader"
++import { computed } from "vue";
++import { RouterView, useRoute, useRouter } from "vue-router";
++import Cursor from "./components/Cursor.vue";
++import ButtonRound from "./components/ButtonRound.vue";
++import ArrowRight from "./components/icons/ArrowRight.vue";
++import { lenis } from "./composables/useScroll";
++import { usePreloader } from "./composables/usePreloader";
++import { useRouteObserver } from "./composables/useRouteObserver";
+ 
+-usePreloader()
++usePreloader();
++useRouteObserver();
+ 
+-const threeCanvasRef = ref<HTMLCanvasElement | null>(null)
+-const threeInitialized = ref(false)
++const route = useRoute();
++const router = useRouter();
++const isHome = computed(() => route.path === "/");
+ 
+-onMounted(() => {
+-  if (threeCanvasRef.value && !threeInitialized.value) {
+-    three.init(threeCanvasRef.value)
+-    threeInitialized.value = true
+-    renderer.setIsActive(true)
+-    animations.init()
++const handleBrandClick = () => {
++  if (isHome.value && lenis.value) {
++    lenis.value.scrollTo(0);
++  } else {
++    router.push("/");
+   }
+-})
++};
+ 
+-onUnmounted(() => {
+-  three.destroy()
+-  animations.destroy()
+-})
++const handleBack = () => {
++  router.back();
++};
+ </script>
+ 
+ <template>
+-  <div class="app">
+-    <!-- 3D Canvas Background -->
+-    <canvas class="three-canvas" ref="threeCanvasRef"></canvas>
+-
+-    <!-- Header -->
+-    <header class="app-header">
+-      <router-link to="/" class="app-logo">
+-        <span class="app-logo-icon">▶</span>
+-        <span class="app-logo-text">YuketangAutoPlayer</span>
+-      </router-link>
+-      <div class="app-header-subtitle">雨课堂自动刷课面板</div>
++  <div class="shell">
++    <header class="shell-header">
++      <div class="shell-header-side">
++        <ButtonRound
++          v-if="!isHome"
++          class="shell-back"
++          variant="accent"
++          @click="handleBack"
++          data-cursor="circle-white"
++        >
++          <ArrowRight class="shell-back-icon" />
++        </ButtonRound>
++      </div>
++      <button class="shell-brand" @click="handleBrandClick" data-cursor="circle-white">
++        <span class="shell-brand-mark">▶</span>
++        <span class="shell-brand-copy">Yuketang AutoPilot</span>
++      </button>
++      <div class="shell-header-side shell-header-side-right">
++        <span class="shell-kicker">{{ isHome ? "Mission Deck" : "Task Feed" }}</span>
++      </div>
+     </header>
+-
+-    <!-- Main Content -->
+-    <main class="app-main">
++    <main class="shell-main">
+       <RouterView />
+     </main>
++    <Cursor />
+   </div>
+ </template>
+ 
+ <style lang="scss">
+-.three-canvas {
+-  position: fixed;
+-.app {
++.shell {
+   min-height: 100vh;
+-  display: flex;
+-  flex-direction: column;
+   position: relative;
+-  z-index: 1;
+ }
+ 
+-.app-header {
++.shell-header {
+   display: flex;
+   align-items: center;
+-  gap: var(--space-md);
+-  padding: var(--space-md) var(--space-xl);
+-  background: rgba(10, 14, 23, 0.7);
+-  border-bottom: 1px solid var(--color-border);
++  justify-content: space-between;
++  padding: 0 var(--space-outer);
+   position: sticky;
+   top: 0;
+-  z-index: 100;
+-  backdrop-filter: blur(16px);
++  z-index: var(--z-index-header);
++  height: var(--height-header);
++  pointer-events: none;
+ }
+ 
+-.app-logo {
++.shell-header-side {
+   display: flex;
+   align-items: center;
+-  gap: var(--space-sm);
+-  color: var(--color-text-primary);
++  min-width: 160px;
++  pointer-events: auto;
++}
++
++.shell-header-side-right {
++  justify-content: flex-end;
++}
++
++.shell-brand {
++  pointer-events: auto;
++  display: inline-flex;
++  align-items: center;
++  gap: var(--space-sm);
++  padding: var(--space-xxs) var(--space-sm);
++  border: none;
++  border-radius: 999px;
++  background: rgba(245, 239, 230, 0.82);
++  color: var(--color-text-400);
+   font-weight: 700;
+-  font-size: var(--font-size-lg);
+-  text-decoration: none;
++  letter-spacing: 0.04em;
++  text-transform: uppercase;
++  backdrop-filter: blur(16px);
++  transition: transform 0.2s ease;
+ 
+   &:hover {
+-    color: var(--color-accent);
++    transform: translateY(-1px);
+   }
+ }
+ 
+-.app-logo-icon {
++.shell-brand-mark {
+   display: inline-flex;
+   align-items: center;
+   justify-content: center;
+@@ -86,20 +114,34 @@
+   height: 32px;
+   background: var(--color-accent);
+-  color: var(--color-bg-primary);
++  color: var(--color-white-400);
+   border-radius: var(--radius-sm);
+   font-size: 16px;
+   font-weight: 900;
+ }
+ 
+-.app-header-subtitle {
+-  color: var(--color-text-muted);
++.shell-brand-copy {
++  white-space: nowrap;
++}
++
++.shell-kicker {
++  display: none;
+   font-size: var(--font-size-sm);
++  color: var(--color-text-300);
++  letter-spacing: 0.08em;
++  text-transform: uppercase;
++  background: rgba(245, 239, 230, 0.74);
++  border-radius: 999px;
++  padding: var(--space-xxs) var(--space-sm);
++
++  @include mixins.mq("md") {
++    display: inline-flex;
++  }
+ }
+ 
+-.app-main {
++.shell-back {
++  width: 44px;
++}
++
++.shell-back-icon {
++  transform: rotate(180deg);
++  width: 100%;
++}
++
++.shell-main {
+   flex: 1;
+-  padding: var(--space-xl);
+-  max-width: 1100px;
+-  width: 100%;
+-  margin: 0 auto;
+-  position: relative;
+ }
+ </style>
+diff --git a/src/assets/styles/colors.scss b/src/assets/styles/colors.scss
+index 29a2a6a..03a21c1 100644
+--- a/src/assets/styles/colors.scss
++++ b/src/assets/styles/colors.scss
+@@ -24,4 +24,19 @@
+ 
+   --color-hologram-top: rgb(0, 53, 133);
+   --color-hologram-bottom: rgba(0, 82, 145, 0.6);
++
++  --color-text-primary: var(--color-text-400);
++  --color-text-secondary: var(--color-text-300);
++  --color-text-muted: var(--color-gray-500);
++
++  --color-bg-primary: var(--color-background-400);
++  --color-bg-secondary: var(--color-beige-500);
++  --color-bg-card: rgba(245, 239, 230, 0.82);
++  --color-bg-hover: rgba(233, 222, 208, 0.96);
++
++  --color-accent: var(--color-cyan-400);
++  --color-accent-hover: var(--color-cyan-500);
++  --color-accent-dim: rgba(52, 191, 255, 0.16);
++  --color-success: #0f996d;
++  --color-warning: #d07a1c;
++  --color-error: #c45f51;
++  --color-border: rgba(45, 42, 36, 0.12);
+ }
+diff --git a/src/assets/styles/index.scss b/src/assets/styles/index.scss
+index fa3c1f1..2d60506 100644
+--- a/src/assets/styles/index.scss
++++ b/src/assets/styles/index.scss
+@@ -35,6 +35,12 @@
+   text-shadow: none;
+ }
+ 
++*,
++*::before,
++*::after {
++  box-sizing: border-box;
++}
++
+ .children-unclickable {
+   pointer-events: all;
+ 
+diff --git a/src/components/HeaderHome.vue b/src/components/HeaderHome.vue
+index 7d32f72..55999a0 100644
+--- a/src/components/HeaderHome.vue
++++ b/src/components/HeaderHome.vue
+@@ -1,8 +1,6 @@
+ <script setup lang="ts">
+ import HeaderLink from "./HeaderLink.vue";
+ import { onMounted, ref } from "vue";
+-import { t } from "../i18n/utils/translate";
+ import { lenis } from "../composables/useScroll";
+ import { ScrollTrigger } from "gsap/ScrollTrigger";
+ import { useHeaderTheme } from "../composables/useHeaderTheme";
+-import { projectId } from "../composables/useRouteObserver";
+ 
+ const handleLinkClick = (link: string) => {
+   if (!lenis.value) return;
+@@ -11,13 +9,13 @@
+ };
+ 
+-type ActiveLink = "about" | "projects" | "contact";
++type ActiveLink = "about" | "projects" | "contact";
+ const activeLink = ref<ActiveLink | null>(null);
+ const sections: ActiveLink[] = ["about", "projects", "contact"];
+ const ariaLabels = {
+-  about: t("about"),
+-  projects: t("projects"),
+-  contact: t("contact"),
++  about: "总览",
++  projects: "任务",
++  contact: "控制台",
+ };
+ 
+ const isMounted = ref(false);
+@@ -52,7 +50,7 @@
+ </script>
+ 
+ <template>
+-  <div :class="['header-home', { 'header-home-mounted': isMounted, 'header-home-isProjectPage': projectId !== null }]">
++  <div :class="['header-home', { 'header-home-mounted': isMounted }]">
+     <div :class="['header-home-links', { 'header-home-links-dark': isDarkTheme }]">
+       <div
+         :class="[
+@@ -70,7 +68,7 @@
+         :aria-label="ariaLabels[section]"
+         data-sound="click"
+         data-hoversound="hover"
+-      >
+-        {{ t(section) }}
++      > 
++        {{ ariaLabels[section] }}
+       </HeaderLink>
+     </div>
+   </div>
+@@ -84,10 +82,6 @@
+   opacity: 0;
+   transition:
+     opacity 0.3s ease-in-out,
+-    transform var(--transition-route-duration) var(--transition-route-ease);
+-
+-  &-isProjectPage {
+-    transform: translateX(-50%) translateY(-100%);
++    transform var(--transition-route-duration) var(--transition-route-ease);
+   }
+ 
+   &-mounted {
+diff --git a/src/components/TaskCard.vue b/src/components/TaskCard.vue
+index 1d2295d..e7e89f3 100644
+--- a/src/components/TaskCard.vue
++++ b/src/components/TaskCard.vue
+@@ -1,145 +1,210 @@
+ <script setup lang="ts">
+-import type { Task } from "../types/task"
+-import StatusBadge from "./StatusBadge.vue"
++import { computed, onMounted, onUnmounted, ref } from "vue";
++import { ScrollTrigger } from "gsap/ScrollTrigger";
++import gsap from "gsap";
++import type { Task } from "../types/task";
++import StatusBadge from "./StatusBadge.vue";
++import ButtonRound from "./ButtonRound.vue";
++import ArrowRightLong from "./icons/ArrowRightLong.vue";
++import Notch from "./Notch.vue";
+ 
+-defineProps<{ task: Task }>()
++const props = defineProps<{ task: Task }>();
+ 
+ function shortenUrl(url: string): string {
+   try {
+-    const u = new URL(url)
+-    const id = u.pathname.split("/").pop() || ""
+-    return `${u.hostname}/.../${id}`
++    const u = new URL(url);
++    const id = u.pathname.split("/").pop() || "";
++    return `${u.hostname}/.../${id}`;
+   } catch {
+-    return url.length > 40 ? url.slice(0, 37) + "..." : url
++    return url.length > 40 ? url.slice(0, 37) + "..." : url;
+   }
+ }
+ 
+ function formatTime(iso: string): string {
+-  const d = new Date(iso)
+-  return d.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })
++  const d = new Date(iso);
++  return d.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
+ }
+ 
++const cardRef = ref<HTMLAnchorElement | null>(null);
++const posterRef = ref<HTMLDivElement | null>(null);
++let tl: gsap.core.Timeline | null = null;
++
++const completion = computed(() => {
++  const total = props.task.progress.stats.videos || 0;
++  if (!total) return 0;
++  const finished = Math.min(total, (props.task.progress.stats.finished || 0) + props.task.progress.completed_count);
++  return Math.round((finished / total) * 100);
++});
++
++const statusCopy = computed(() => {
++  if (props.task.status === "running") {
++    return props.task.progress.current_title || "正在初始化任务";
++  }
++  if (props.task.status === "completed") return "任务已完成";
++  if (props.task.status === "failed") return props.task.error_message || "任务失败";
++  if (props.task.status === "cancelled") return "任务已取消";
++  return "等待调度";
++});
++
++onMounted(() => {
++  if (!cardRef.value || ScrollTrigger.isInViewport(cardRef.value)) return;
++
++  tl = gsap.timeline({
++    scrollTrigger: {
++      trigger: cardRef.value,
++      start: "top bottom",
++    },
++  });
++  tl.fromTo(cardRef.value, { scale: 0.84, y: 32 }, { scale: 1, y: 0, duration: 0.45, ease: "power1.out" }, 0);
++  tl.fromTo(posterRef.value, { scale: 1.15 }, { scale: 1, duration: 0.45, ease: "power1.out" }, 0);
++});
++
++onUnmounted(() => {
++  tl?.kill();
++  tl = null;
++});
+ </script>
+ 
+ <template>
+-  <router-link :to="`/task/${task.id}`" class="task-card" :class="`task-card--${task.status}`">
+-    <div class="task-card-header">
+-      <StatusBadge :status="task.status" />
+-      <span class="task-card-time">{{ formatTime(task.created_at) }}</span>
+-    </div>
+-
+-    <div class="task-card-url">{{ shortenUrl(task.course_url) }}</div>
+-
+-    <div v-if="task.status === 'running'" class="task-card-progress">
+-      <div class="task-card-progress-bar">
+-        <div
+-          class="task-card-progress-fill"
+-          :style="{ width: `${task.progress.current_percent}%` }"
+-        ></div>
++  <router-link ref="cardRef" :to="`/task/${task.id}`" class="task-card children-unclickable">
++    <div class="task-card-top">
++      <div ref="posterRef" class="task-card-poster" :class="`task-card-poster--${task.status}`">
++        <div class="task-card-poster-grid"></div>
++        <div class="task-card-poster-content">
++          <div class="task-card-poster-head">
++            <StatusBadge :status="task.status" />
++            <span class="task-card-time">{{ formatTime(task.created_at) }}</span>
++          </div>
++          <div class="task-card-poster-main">
++            <span class="task-card-id">TASK {{ task.id.toUpperCase() }}</span>
++            <strong class="task-card-percent">{{ completion }}%</strong>
++          </div>
++          <div class="task-card-progress">
++            <div class="task-card-progress-fill" :style="{ width: `${completion}%` }"></div>
++          </div>
+       </div>
+-      <span class="task-card-progress-text">
+-        {{ task.progress.current_title || "准备中" }}
+-        {{ task.progress.current_percent > 0 ? `· ${task.progress.current_percent}%` : "" }}
+-      </span>
+-    </div>
+-
+-    <div v-if="task.progress.stats.videos > 0" class="task-card-stats">
+-      视频 {{ task.progress.stats.videos }} · 待刷 {{ task.progress.stats.pending }} ·
+-      已完成 {{ task.progress.completed_count }}
+-    </div>
+-
+-    <div v-if="task.error_message" class="task-card-error">
+-      {{ task.error_message }}
++      <div class="task-card-overlay">
++        <div class="task-card-edge">
++          <ButtonRound class="task-card-button" variant="accent" renderAs="div">
++            <ArrowRightLong class="task-card-button-arrow" />
++          </ButtonRound>
++        </div>
++        <Notch class="task-card-notch task-card-notch-left" />
++        <Notch class="task-card-notch task-card-notch-right" />
++      </div>
+     </div>
++    <div class="task-card-content">
++      <h3 class="task-card-title">{{ shortenUrl(task.course_url) }}</h3>
++      <p class="task-card-description">{{ statusCopy }}</p>
++      <div class="task-card-stats">
++        <span>视频 {{ task.progress.stats.videos || 0 }}</span>
++        <span>待刷 {{ task.progress.stats.pending || 0 }}</span>
++        <span>完成 {{ task.progress.completed_count }}</span>
++      </div>
++    </div>
+   </router-link>
+ </template>
+ 
+ <style lang="scss" scoped>
+ .task-card {
+-  display: block;
+-  background: var(--color-bg-card);
+-  border: 1px solid var(--color-border);
+-  border-radius: var(--radius-md);
+-  padding: var(--space-md) var(--space-lg);
+-  color: var(--color-text-primary);
+-  text-decoration: none;
+-  transition: all var(--transition-fast);
++  --hover: 0;
++  position: relative;
++  display: block;
++  color: inherit;
++  text-decoration: none;
++  border-radius: var(--radius-xl);
++  z-index: var(--z-index-layout);
+ 
++  &::after {
++    content: "";
++    position: absolute;
++    top: -8px;
++    left: -8px;
++    width: calc(100% + 16px);
++    height: calc(100% + 16px);
++    border-radius: var(--radius-xl);
++    background-color: var(--color-grayscale-400);
++    opacity: 0;
++    transition: opacity 0.1s ease-in-out;
++    z-index: -1;
++  }
++
+   &:hover {
+-    background: var(--color-bg-hover);
+-    border-color: var(--color-border-light);
+-    transform: translateY(-1px);
+-  }
+-
+-  &--running {
+-    border-left: 3px solid var(--color-accent);
+-  }
+-
+-  &--completed {
+-    border-left: 3px solid var(--color-success);
+-  }
+-
+-  &--failed {
+-    border-left: 3px solid var(--color-error);
++    --hover: 1;
++
++    &::after {
++      opacity: 1;
++    }
+   }
+ }
+ 
+-.task-card-header {
++.task-card-top {
++  aspect-ratio: 16 / 9;
++  position: relative;
++}
++
++.task-card-poster {
++  height: 100%;
++  border-radius: var(--radius-lg);
++  overflow: hidden;
++  position: relative;
++  transform: scale(calc(1 + var(--hover) * 0.02));
++  transition: transform 0.1s ease-in-out;
++
++  &::before {
++    content: "";
++    position: absolute;
++    inset: 0;
++    background:
++      radial-gradient(circle at top left, rgba(255, 255, 255, 0.14), transparent 38%),
++      linear-gradient(135deg, rgba(6, 26, 69, 0.92), rgba(1, 105, 180, 0.88));
++  }
++
++  &--completed::before {
++    background:
++      radial-gradient(circle at top left, rgba(255, 255, 255, 0.14), transparent 38%),
++      linear-gradient(135deg, rgba(4, 61, 75, 0.92), rgba(15, 153, 109, 0.88));
++  }
++
++  &--failed::before {
++    background:
++      radial-gradient(circle at top left, rgba(255, 255, 255, 0.1), transparent 38%),
++      linear-gradient(135deg, rgba(79, 18, 18, 0.94), rgba(196, 95, 81, 0.86));
++  }
++
++  &--pending::before,
++  &--cancelled::before {
++    background:
++      radial-gradient(circle at top left, rgba(255, 255, 255, 0.12), transparent 38%),
++      linear-gradient(135deg, rgba(55, 64, 78, 0.94), rgba(103, 114, 124, 0.84));
++  }
++}
++
++.task-card-poster-grid {
++  position: absolute;
++  inset: 0;
++  background-image:
++    linear-gradient(rgba(225, 245, 255, 0.08) 1px, transparent 1px),
++    linear-gradient(90deg, rgba(225, 245, 255, 0.08) 1px, transparent 1px);
++  background-size: 28px 28px;
++  mask-image: linear-gradient(to top, black, transparent);
++}
++
++.task-card-poster-content {
++  position: absolute;
++  inset: 0;
++  padding: var(--space-md);
+   display: flex;
+-  align-items: center;
+   justify-content: space-between;
+-  margin-bottom: var(--space-sm);
++  flex-direction: column;
++  color: var(--color-white-400);
+ }
+ 
+-.task-card-time {
+-  font-size: var(--font-size-xs);
+-  color: var(--color-text-muted);
++.task-card-poster-head,
++.task-card-poster-main,
++.task-card-stats {
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  gap: var(--space-sm);
+ }
+ 
+-.task-card-url {
+-  font-size: var(--font-size-sm);
+-  color: var(--color-text-secondary);
+-  margin-bottom: var(--space-sm);
+-  font-family: "SF Mono", "Fira Code", monospace;
++.task-card-id,
++.task-card-time {
++  font-family: "ProFontWindows";
++  font-size: var(--font-size-sm);
++  letter-spacing: 0.08em;
+ }
+ 
+-.task-card-progress {
+-  margin-top: var(--space-sm);
++.task-card-percent {
++  font-size: var(--font-size-title-md);
++  line-height: 1;
+ }
+ 
+-.task-card-progress-bar {
+-  height: 4px;
+-  background: var(--color-progress-bg);
+-  border-radius: 2px;
++.task-card-progress {
++  height: 4px;
++  border-radius: 999px;
++  background: rgba(255, 255, 255, 0.16);
+   overflow: hidden;
+-  margin-bottom: 4px;
+ }
+ 
+ .task-card-progress-fill {
+   height: 100%;
+-  background: var(--color-progress-fill);
+-  border-radius: 2px;
++  border-radius: 999px;
++  background: var(--color-white-400);
+   transition: width 0.5s ease;
+ }
+ 
+-.task-card-progress-text {
+-  font-size: var(--font-size-xs);
+-  color: var(--color-text-secondary);
++.task-card-overlay {
++  @include mixins.hover {
++    display: none;
++  }
+ }
+ 
+-.task-card-stats {
+-  font-size: var(--font-size-xs);
+-  color: var(--color-text-muted);
+-  margin-top: var(--space-xs);
++.task-card-edge {
++  position: absolute;
++  right: -1px;
++  bottom: -1px;
++  background-color: var(--color-beige-400);
++  padding-left: 6px;
++  padding-top: 6px;
++  padding-right: 1px;
++  padding-bottom: 1px;
++  border-radius: 32px 0 0 0;
+ }
+ 
+-.task-card-error {
+-  margin-top: var(--space-sm);
+-  padding: var(--space-xs) var(--space-sm);
+-  background: var(--color-error-dim);
+-  color: var(--color-error);
+-  border-radius: var(--radius-sm);
+-  font-size: var(--font-size-xs);
++.task-card-notch {
++  position: absolute;
++  color: var(--color-beige-400);
++  --icon-color: var(--color-beige-400);
++  transform: scale(-1) rotate(90deg);
++  height: var(--radius-lg);
++
++  &-left {
++    bottom: 0;
++    right: 50px;
++  }
++
++  &-right {
++    bottom: 50px;
++    right: 0;
++  }
++}
++
++.task-card-button-arrow {
++  width: 100%;
++  transform: rotate(calc(var(--hover) * -45deg));
++  transition: transform 0.1s ease-in-out;
++}
++
++.task-card-content {
++  display: flex;
++  flex-direction: column;
++  gap: var(--space-xs);
++  padding-top: var(--space-xs);
++}
++
++.task-card-title {
++  font-size: var(--font-size-title-xs);
++  font-weight: 700;
++  color: var(--color-text-400);
++}
++
++.task-card-description {
++  font-size: var(--font-size-md);
++  color: var(--color-text-300);
++  min-height: calc(var(--font-size-md) * var(--line-height-copy) * 2);
++}
++
++.task-card-stats {
++  color: var(--color-text-300);
++  font-size: var(--font-size-sm);
++  flex-wrap: wrap;
++}
++</style>
+diff --git a/src/features/home/components/About.vue b/src/features/home/components/About.vue
+index 82237b1..1320f5a 100644
+--- a/src/features/home/components/About.vue
++++ b/src/features/home/components/About.vue
+@@ -1,5 +1,7 @@
+ <script setup lang="ts">
+ import { ref, watchEffect } from "vue";
++import type { Task } from "../../../types/task";
++import type { DashboardSummary } from "../../../types/dashboard";
+ import { transitions } from "../../../animations";
+ import BoxDescription from "./BoxDescription.vue";
+ import BoxServices from "./BoxServices.vue";
+@@ -15,7 +17,11 @@
+ 
+ const props = defineProps<{
+   spacerRef: HTMLElement | null;
++  summary: DashboardSummary;
++  connected: boolean;
++  activeTask: Task | null;
+ }>();
+ 
+ watchEffect((onInvalidate) => {
+@@ -51,12 +57,13 @@
+ <template>
+   <div class="about-content">
+     <div ref="contentDetailsRef" class="about-details">
+-      <BoxDetails @timeline:created="(tl: gsap.core.Timeline) => (tlDetailsRef = tl)" />
++      <BoxDetails :summary="props.summary" :connected="props.connected" @timeline:created="(tl: gsap.core.Timeline) => (tlDetailsRef = tl)" />
+     </div>
+     <div ref="contentDescriptionRef" class="about-description">
+-      <BoxDescription @timeline:created="(tl: gsap.core.Timeline) => (tlDescriptionRef = tl)" />
++      <BoxDescription :summary="props.summary" :connected="props.connected" :active-task="props.activeTask" @timeline:created="(tl: gsap.core.Timeline) => (tlDescriptionRef = tl)" />
+     </div>
+     <div ref="contentServicesRef" class="about-services">
+-      <BoxServices @timeline:created="(tl: gsap.core.Timeline) => (tlServicesRef = tl)" />
++      <BoxServices :summary="props.summary" :connected="props.connected" @timeline:created="(tl: gsap.core.Timeline) => (tlServicesRef = tl)" />
+     </div>
+     <div ref="contentProgressCountRef" class="about-progress-count">
+-      <ProgressCount />
++      <ProgressCount :percent="props.summary.overallPercent" label="总课程完成度" />
+     </div>
+   </div>
+ </template>
+diff --git a/src/features/home/components/BoxDescription.vue b/src/features/home/components/BoxDescription.vue
+index 20f77c3..347cd66 100644
+--- a/src/features/home/components/BoxDescription.vue
++++ b/src/features/home/components/BoxDescription.vue
+@@ -1,12 +1,13 @@
+ <script setup lang="ts">
+-import { ref, watchEffect, onBeforeUnmount } from "vue";
++import { computed, ref, watchEffect, onBeforeUnmount } from "vue";
+ import gsap from "gsap";
+ import { BREAKPOINTS } from "../../../utils/sizes";
+ import { Vector3 } from "three";
+ import ProjectedElement from "../../../components/ProjectedElement.vue";
+-import { t } from "../../../i18n/utils/translate";
+ import AppearingText from "../../../components/AppearingText.vue";
+-import PinIcon from "../../../components/icons/Pin.vue";
++import type { Task } from "../../../types/task";
++import type { DashboardSummary } from "../../../types/dashboard";
+ 
+ const point = new Vector3(-0.9, 2, 6.75);
+@@ -15,6 +16,18 @@
+ const timelines = ref<{ timeline: gsap.core.Timeline; delay: number }[]>([]);
+ let matchMedia: gsap.MatchMedia | null = null;
+ 
++const props = defineProps<{
++  summary: DashboardSummary;
++  connected: boolean;
++  activeTask: Task | null;
++}>();
++
++const descriptionText = computed(() => {
++  if (props.activeTask) {
++    return `当前处理 <br /> ${props.activeTask.progress.current_title || "课程扫描中"} <br /> 已累计完成 ${props.summary.totalCompleted} 个视频。`;
++  }
++  return `把课程链接与 sessionid 投递到这里，系统会自动识别待刷视频、跳过已学完条目，并通过实时面板持续广播播放进度。`;
++});
++
+ const emit = defineEmits<{
+   "timeline:created": [timeline: gsap.core.Timeline];
+ }>();
+@@ -84,16 +97,15 @@
+ <template>
+   <ProjectedElement :point="point">
+     <div ref="wrapperRef" class="box-description">
+       <div class="box-description-content">
+         <div class="box-description-details">
+-          <p class="box-description-details-name">David</p>
++          <p class="box-description-details-name">Task Overview</p>
+           <div class="box-description-details-location">
+-            <PinIcon class="box-description-details-location-icon" />
+-            <p class="box-description-details-location-copy">{{ t("germany") }}</p>
++            <p class="box-description-details-location-copy">{{ props.connected ? "实时连接" : "轮询回退" }}</p>
+           </div>
+         </div>
+         <div class="box-description-line"></div>
+         <div class="box-description-copy">
+           <AppearingText
+-            :text="t('about-tagline')"
++            :text="descriptionText"
+             :steps="3"
+             :duration="0.7"
+             @timeline:created="(tl: gsap.core.Timeline) => handleTimelineCreated(tl, 0)"
+@@ -144,13 +156,8 @@
+     &-location {
+       display: flex;
+       align-items: center;
+-      gap: var(--space-xs);
+-
+-      &-icon {
+-        width: var(--icon-size-xs);
+-        --icon-color: var(--color-white-400);
+-        transform: translateY(-1px);
+-      }
++      gap: var(--space-xs);
+ 
+       &-copy {
+         font-size: var(--font-size-md);
+diff --git a/src/features/home/components/BoxDetails.vue b/src/features/home/components/BoxDetails.vue
+index 555a2b4..0886b70 100644
+--- a/src/features/home/components/BoxDetails.vue
++++ b/src/features/home/components/BoxDetails.vue
+@@ -1,11 +1,10 @@
+ <script setup lang="ts">
+-import { t } from "../../../i18n/utils/translate";
++import { computed, ref, watchEffect, onBeforeUnmount } from "vue";
+-import { ref, watchEffect, onBeforeUnmount } from "vue";
+ import gsap from "gsap";
+ import AppearingText from "../../../components/AppearingText.vue";
+ import { BREAKPOINTS } from "../../../utils/sizes";
+ import { Vector3 } from "three";
+-import PinIcon from "../../../components/icons/Pin.vue";
++import type { DashboardSummary } from "../../../types/dashboard";
+ import ProjectedElement from "../../../components/ProjectedElement.vue";
+ 
+ const point = new Vector3(-0.76, 3.6, 6.75);
+@@ -13,6 +12,18 @@
+ const wrapperRef = ref<HTMLDivElement | null>(null);
+ const timelines = ref<{ timeline: gsap.core.Timeline; delay: number }[]>([]);
+ let matchMedia: gsap.MatchMedia | null = null;
++
++const props = defineProps<{
++  summary: DashboardSummary;
++  connected: boolean;
++}>();
++
++const detailItems = computed(() => [
++  { label: props.connected ? "实时链路在线" : "轮询回退启用", delay: 0.1 },
++  { label: `运行中 ${props.summary.runningTasks} 个任务`, delay: 0.2 },
++  { label: `已追踪 ${props.summary.totalVideos} 个视频`, delay: 0.3 },
++]);
+ 
+ const emit = defineEmits<{
+   "timeline:created": [timeline: gsap.core.Timeline];
+@@ -87,23 +98,19 @@
+ <template>
+   <ProjectedElement :point="point">
+     <div ref="wrapperRef" class="box-details">
+       <div class="box-details-content">
+         <div class="box-details-title">
+           <AppearingText
+-            text="David"
++            text="Control"
+             :steps="1"
+             :duration="0.35"
+             @timeline:created="(tl: gsap.core.Timeline) => handleTimelineCreated(tl, 0)"
+           />
+         </div>
+         <div class="box-details-items">
+-          <div class="box-details-item">
+-            <PinIcon class="box-details-icon" />
+-            <AppearingText
+-              v-if="t('germany')"
+-              class="box-details-content-copy"
+-              :text="t('germany')"
++          <div class="box-details-item" v-for="item in detailItems" :key="item.label">
++            <AppearingText
++              class="box-details-content-copy"
++              :text="item.label"
+               :steps="3"
+               :duration="0.35"
+-              @timeline:created="(tl: gsap.core.Timeline) => handleTimelineCreated(tl, 0.1)"
++              @timeline:created="(tl: gsap.core.Timeline) => handleTimelineCreated(tl, item.delay)"
+             />
+           </div>
+         </div>
+@@ -182,12 +189,7 @@
+   &-item {
+     display: flex;
+     align-items: center;
+-    gap: var(--space-xs);
+     flex-direction: row;
+     white-space: nowrap;
+     height: var(--icon-size-sm);
+-  }
+-
+-  &-icon {
+-    width: var(--icon-size-xxs);
+-    transform: translateY(-1px);
+-    --icon-color: var(--color-white-400);
+ 
+     @include mixins.mq("md") {
+       width: var(--icon-size-xs);
+diff --git a/src/features/home/components/BoxServices.vue b/src/features/home/components/BoxServices.vue
+index 94e8222..a444d18 100644
+--- a/src/features/home/components/BoxServices.vue
++++ b/src/features/home/components/BoxServices.vue
+@@ -1,9 +1,8 @@
+ <script setup lang="ts">
+ import { computed, ref, watchEffect, onBeforeUnmount } from "vue";
+ import gsap from "gsap";
+-import { locale } from "../../../i18n/store";
+-import { t } from "../../../i18n/utils/translate";
+ import AppearingText from "../../../components/AppearingText.vue";
+ import { BREAKPOINTS } from "../../../utils/sizes";
+ import { Vector3 } from "three";
++import type { DashboardSummary } from "../../../types/dashboard";
+ import ProjectedElement from "../../../components/ProjectedElement.vue";
+ 
+ const point = new Vector3(0.75, 2.75, 6.75);
+@@ -13,6 +12,11 @@
+ const timelines = ref<{ timeline: gsap.core.Timeline; delay: number }[]>([]);
+ const subRefs = ref<HTMLParagraphElement[]>([]);
+ let matchMedia: gsap.MatchMedia | null = null;
++
++const props = defineProps<{
++  summary: DashboardSummary;
++  connected: boolean;
++}>();
+ 
+ const emit = defineEmits<{
+   "timeline:created": [timeline: gsap.core.Timeline];
+@@ -87,20 +91,14 @@
+   timelines.value = updatedTimelines;
+ };
+ 
+-const SERVICES_EN = [
+-  { name: "Three.js & WebGL" },
+-  { name: "Node.js & WebSockets" },
+-  { name: "React & Vue" },
+-  { name: "Kubernetes & Redis" },
+-  { name: "Real-time Multiplayer" },
+-] as const satisfies { name: string }[];
+-
+-const SERVICES_DE = [
+-  { name: "Three.js & WebGL" },
+-  { name: "Node.js & WebSockets" },
+-  { name: "React & Vue" },
+-  { name: "Kubernetes & Redis" },
+-  { name: "Echtzeit-Mehrspieler" },
+-] as const satisfies { name: string }[];
++const SERVICES = computed(() => [
++  { name: "2x 静音播放自动保活" },
++  { name: "自动跳过已完成与不可学习条目" },
++  { name: "WebSocket 实时状态广播" },
++  { name: `累计待刷 ${props.summary.pendingVideos} 个视频` },
++  { name: props.connected ? "任务总线在线" : "当前处于轮询保护模式" },
++] as const satisfies { name: string }[]);
+ 
+ const services = computed(() => {
+-  return locale.value === "en" ? SERVICES_EN : SERVICES_DE;
++  return SERVICES.value;
+ });
+ </script>
+@@ -113,7 +111,7 @@
+       <div class="box-services-content">
+         <div class="box-services-title">
+           <AppearingText
+-            :text="t('services')"
++            text="Capabilities"
+             :steps="1"
+             :duration="0.35"
+             @timeline:created="(tl: gsap.core.Timeline) => handleTimelineCreated(tl, 0)"
+diff --git a/src/features/home/components/Contact.vue b/src/features/home/components/Contact.vue
+index cdf4ce4..e52820d 100644
+--- a/src/features/home/components/Contact.vue
++++ b/src/features/home/components/Contact.vue
+@@ -1,18 +1,35 @@
+ <script setup lang="ts">
+ import { ref, onMounted, onUnmounted } from "vue";
+ import { transitions } from "../../../animations";
+-import { t } from "../../../i18n/utils/translate";
+-import Social from "../../../components/Social.vue";
++import HologramBox from "../../../components/HologramBox.vue";
++import type { Task } from "../../../types/task";
++import type { DashboardSummary } from "../../../types/dashboard";
+ 
+ const contactElement = ref<HTMLElement | null>(null);
++
++const props = defineProps<{
++  summary: DashboardSummary;
++  connected: boolean;
++  activeTask: Task | null;
++}>();
++
++const shortcuts = [
++  "提交课程链接与 sessionid 立即入队",
++  "最多 3 个 Selenium 任务并发执行",
++  "任务页可查看当前视频、待刷队列和运行日志",
++];
+ 
+ onMounted(() => {
+   if (contactElement.value) {
+     transitions.contact.setup(contactElement.value);
+   }
+ });
+ 
+ onUnmounted(() => {
+   transitions.contact.destroy();
+ });
+ </script>
+ 
+ <template>
+   <div class="contact grid" ref="contactElement">
+     <div class="contact-content">
+-      <h2 class="contact-title" v-html="t('lets-work-together')"></h2>
+-      <Social variant="background" />
++      <h2 class="contact-title">Keep the queue moving.</h2>
++      <p class="contact-copy">
++        {{ props.activeTask ? `当前焦点：${props.activeTask.progress.current_title || props.activeTask.course_url}` : "当前没有运行中的任务，准备接受新的课程投递。" }}
++      </p>
++    </div>
++    <div class="contact-panel">
++      <HologramBox>
++        <template #title>Operator Notes</template>
++        <div class="contact-notes">
++          <p class="contact-note" v-for="item in shortcuts" :key="item">{{ item }}</p>
++          <p class="contact-note contact-note-muted">连接状态：{{ props.connected ? "实时在线" : "轮询保护中" }}</p>
++          <p class="contact-note contact-note-muted">当前累计完成：{{ props.summary.totalCompleted }} / {{ props.summary.totalVideos || 0 }}</p>
++        </div>
++      </HologramBox>
+     </div>
+   </div>
+ </template>
+@@ -27,7 +44,7 @@
+   padding-top: var(--space-lg);
+ 
+   @include mixins.mq("md") {
+-    padding-top: var(--space-xxl);
++    padding-top: 120px;
+   }
+ 
+   &-content {
+@@ -45,10 +62,17 @@
+     @include mixins.mq("lg") {
+       grid-column: 2 / 6;
+     }
++  }
+ 
++  &-panel {
++    grid-column: 1 / 13;
++    align-self: flex-start;
++    padding-top: var(--space-md);
++
+     @include mixins.mq("lg") {
+-      grid-column: 2 / 6;
++      grid-column: 7 / 12;
+     }
+   }
+ 
+   &-title {
+@@ -61,5 +85,23 @@
+       font-size: var(--font-size-title-xl);
+     }
+   }
++
++  &-copy {
++    color: var(--color-text-300);
++    font-size: var(--font-size-lg);
++  }
++
++  &-notes {
++    display: flex;
++    flex-direction: column;
++    gap: var(--space-sm);
++    padding: var(--space-sm) var(--space-md) var(--space-md);
++  }
++
++  &-note {
++    font-size: var(--font-size-md);
++
++    &-muted {
++      color: var(--color-text-cyan-300);
++    }
++  }
+ }
+ </style>
+diff --git a/src/features/home/components/Hero.vue b/src/features/home/components/Hero.vue
+index ef9963d..daa1f29 100644
+--- a/src/features/home/components/Hero.vue
++++ b/src/features/home/components/Hero.vue
+@@ -1,20 +1,41 @@
+-<script setup>
+-import Button from "../../../components/Button.vue";
++<script setup lang="ts">
+ import Banner from "../../../components/Banner.vue";
+-import { preloaderVisible } from "../../../composables/usePreloader";
+-import { t } from "../../../i18n/utils/translate";
+-import AppearingText from "../../../components/AppearingText.vue";
++import Button from "../../../components/Button.vue";
++import type { DashboardSummary } from "../../../types/dashboard";
++
++const props = defineProps<{
++  connected: boolean;
++  summary: DashboardSummary;
++  courseUrl: string;
++  cookie: string;
++  creating: boolean;
++}>();
++
++const emit = defineEmits<{
++  (e: "update:courseUrl", value: string): void;
++  (e: "update:cookie", value: string): void;
++  (e: "submit"): void;
++}>();
+ </script>
+ 
+ <template>
+   <div class="hero">
+     <div class="hero-content grid">
+       <div class="hero-content-inner" id="hero-content-inner">
+         <div class="hero-content-copys">
+-          <h1 class="hero-title">David<br />Heckhoff</h1>
+-          <Banner class="hero-banner" :copy="t('job-title')" v-if="!preloaderVisible" animated />
++          <h1 class="hero-title">Yuketang<br />AutoPilot</h1>
++          <Banner class="hero-banner" :copy="props.connected ? 'Realtime Command Deck' : 'Fallback Polling Mode'" animated />
++          <p class="hero-copy">
++            用示例仓库原始的滚动、悬停和全息交互来驱动刷课任务，把课程 URL 与 sessionid 投递进来，系统会自动扫描、排队并持续推进视频进度。
++          </p>
+         </div>
++        <div class="hero-console">
++          <div class="hero-console-stats">
++            <span>总任务 {{ props.summary.totalTasks }}</span>
++            <span>运行中 {{ props.summary.runningTasks }}</span>
++            <span>总进度 {{ props.summary.overallPercent }}%</span>
++          </div>
++          <div class="hero-console-fields">
++            <input class="hero-console-input" :value="props.courseUrl" @input="emit('update:courseUrl', ($event.target as HTMLInputElement).value)" placeholder="课程 URL" />
++            <input class="hero-console-input" :value="props.cookie" @input="emit('update:cookie', ($event.target as HTMLInputElement).value)" placeholder="sessionid" />
++          </div>
++          <Button class="hero-console-button" variant="accent" @click="emit('submit')">{{ props.creating ? "Dispatching..." : "Launch Task" }}</Button>
++        </div>
+       </div>
+     </div>
+   </div>
+@@ -27,7 +48,6 @@
+   display: flex;
+   position: relative;
+   overflow: hidden;
+-
+   &-content {
+     align-items: center;
+     justify-content: center;
+@@ -36,11 +56,11 @@
+     @include mixins.landscape {
+       height: 100%;
+ 
+-      @include mixins.mq("md") {
+-        padding-bottom: 30%;
++      @include mixins.mq("lg") {
++        padding-bottom: 12%;
+       }
+ 
+-      @include mixins.mq("lg") {
+-        padding-bottom: 5%;
++      @include mixins.mq("xl") {
++        padding-bottom: 0;
+       }
+     }
+ 
+@@ -48,10 +68,9 @@
+       transform-origin: center center;
+       grid-column: 1 / 13;
+       gap: var(--space-xxl);
+-      display: flex;
+-      flex-direction: column;
+-      align-items: center;
+-      justify-content: center;
++      display: grid;
++      align-items: end;
++      grid-template-columns: repeat(12, minmax(0, 1fr));
+       width: fit-content;
+       position: relative;
+       left: 50%;
+@@ -62,8 +81,7 @@
+         left: 0;
+         transform: translateX(0);
+         grid-column: 2 / 13;
+-        width: fit-content;
++        width: 100%;
+       }
+     }
+ 
+@@ -74,6 +92,8 @@
+       @include mixins.mq("md") {
+         gap: var(--space-md);
+       }
++
++      grid-column: 1 / 8;
+     }
+ 
+     &-button {
+@@ -81,6 +101,48 @@
+     }
+   }
+ 
++  &-copy {
++    max-width: 620px;
++    color: var(--color-text-300);
++    font-size: var(--font-size-lg);
++    line-height: 1.35;
++  }
++
++  &-console {
++    grid-column: 8 / 13;
++    display: flex;
++    flex-direction: column;
++    gap: var(--space-sm);
++    padding: var(--space-md);
++    border: var(--stroke-md) solid rgba(52, 191, 255, 0.44);
++    border-radius: var(--radius-lg);
++    background: linear-gradient(to bottom, rgba(0, 53, 133, 0.82), rgba(0, 82, 145, 0.44));
++    color: var(--color-white-400);
++    backdrop-filter: blur(10px);
++
++    @media (max-width: 1023px) {
++      grid-column: 1 / 13;
++    }
++  }
++
++  &-console-stats {
++    display: flex;
++    flex-wrap: wrap;
++    gap: var(--space-sm);
++    font-family: "ProFontWindows";
++    font-size: var(--font-size-sm);
++  }
++
++  &-console-fields {
++    display: flex;
++    flex-direction: column;
++    gap: var(--space-xs);
++  }
++
++  &-console-input {
++    width: 100%;
++    border: 1px solid rgba(225, 245, 255, 0.24);
++    background: rgba(255, 255, 255, 0.08);
++    color: var(--color-white-400);
++    padding: 12px 14px;
++    border-radius: var(--radius-md);
++  }
++
+   &-title {
+     font-weight: 900;
+     letter-spacing: 0.02em;
+@@ -107,9 +169,13 @@
+   &-banner {
+     position: absolute;
+     bottom: 0;
+-    right: -16px;
++    right: -12px;
+     z-index: 10;
+-    transform: rotate(-5deg) translate(0, 65%);
++    transform: rotate(-5deg) translate(0, 72%);
++
++    @media (max-width: 1023px) {
++      transform: rotate(-4deg) translate(0, 82%);
++    }
+ 
+     @include mixins.mq("sm") {
+       right: -24px;
+diff --git a/src/features/home/components/Home.vue b/src/features/home/components/Home.vue
+index ee6d2bf..0a72659 100644
+--- a/src/features/home/components/Home.vue
++++ b/src/features/home/components/Home.vue
+@@ -1,349 +1,244 @@
+ <script setup lang="ts">
+-import { ref, onMounted } from "vue"
+-import { useRouter } from "vue-router"
+-import type { Task } from "../../../types/task"
+-import { fetchTasks, createTask } from "../../../api/tasks"
+-import { useWebSocket } from "../../../composables/useWebSocket"
+-import HologramBox from "../../../components/HologramBox.vue"
+-import ProgressCount from "./ProgressCount.vue"
+-import StatusBadge from "../../../components/StatusBadge.vue"
++import { computed, onMounted, onUnmounted, ref } from "vue";
++import Layout from "../../../components/Layout.vue";
++import Hero from "./Hero.vue";
++import About from "./About.vue";
++import Projects from "./Projects.vue";
++import Contact from "./Contact.vue";
++import HeaderHome from "../../../components/HeaderHome.vue";
++import ScrollIcon from "../../../components/ScrollIcon.vue";
++import { useScroll } from "../../../composables/useScroll";
++import { three } from "../../../three";
++import { animations } from "../../../animations";
++import { renderer } from "../../../three/core/renderer";
++import type { Task } from "../../../types/task";
++import type { DashboardSummary } from "../../../types/dashboard";
++import { fetchTasks, createTask } from "../../../api/tasks";
++import { useWebSocket } from "../../../composables/useWebSocket";
+ 
+-const router = useRouter()
+-const tasks = ref<Task[]>([])
+-const loading = ref(true)
++useScroll();
+ 
+-// Form state
+-const courseUrl = ref("")
+-const cookie = ref("")
+-const formExpanded = ref(false)
++const threeCanvasRef = ref<HTMLCanvasElement | null>(null);
++const aboutSpacerRef = ref<HTMLElement | null>(null);
++const tasks = ref<Task[]>([]);
++const loading = ref(true);
++const creating = ref(false);
++const courseUrl = ref("");
++const cookie = ref("");
++const threeInitialized = ref(false);
++let pollTimer: ReturnType<typeof setInterval> | null = null;
+ 
+-const { connected } = useWebSocket("/ws/all")
++const { connected, onEvent, disconnect } = useWebSocket("/ws/all");
+ 
+-async function loadTasks() {
++const sortedTasks = computed(() =>
++  [...tasks.value].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()),
++);
++
++const summary = computed<DashboardSummary>(() => {
++  let totalVideos = 0;
++  let pendingVideos = 0;
++  let totalCompleted = 0;
++
++  for (const task of tasks.value) {
++    const stats = task.progress.stats;
++    const videos = stats.videos || 0;
++    const pending = stats.pending || 0;
++    const completed = Math.min(videos, (stats.finished || 0) + task.progress.completed_count);
++    totalVideos += videos;
++    pendingVideos += pending;
++    totalCompleted += completed;
++  }
++
++  return {
++    totalTasks: tasks.value.length,
++    runningTasks: tasks.value.filter((task) => task.status === "running").length,
++    completedTasks: tasks.value.filter((task) => task.status === "completed").length,
++    failedTasks: tasks.value.filter((task) => task.status === "failed").length,
++    cancelledTasks: tasks.value.filter((task) => task.status === "cancelled").length,
++    totalVideos,
++    pendingVideos,
++    finishedVideos: totalCompleted,
++    totalCompleted,
++    overallPercent: totalVideos ? Math.round((totalCompleted / totalVideos) * 100) : 0,
++  };
++});
++
++const activeTask = computed<Task | null>(
++  () => sortedTasks.value.find((task) => task.status === "running") || sortedTasks.value[0] || null,
++);
++
++const upsertTask = (task: Task) => {
++  const index = tasks.value.findIndex((item) => item.id === task.id);
++  if (index === -1) {
++    tasks.value.unshift(task);
++  } else {
++    tasks.value[index] = task;
++    tasks.value = [...tasks.value];
++  }
++};
++
++const removeTask = (id: string) => {
++  tasks.value = tasks.value.filter((task) => task.id !== id);
++};
++
++const loadTasks = async () => {
+   try {
+-    tasks.value = await fetchTasks()
++    tasks.value = await fetchTasks();
+   } catch (e) {
+-    console.error("Failed to load tasks:", e)
++    console.error("Failed to load tasks:", e);
+   } finally {
+-    loading.value = false
++    loading.value = false;
+   }
+-}
++};
+ 
+-async function handleCreate() {
+-  if (!courseUrl.value.trim() || !cookie.value.trim()) return
+-  try {
+-    const task = await createTask(courseUrl.value.trim(), cookie.value.trim())
+-    tasks.value.unshift(task)
+-    courseUrl.value = ""
+-    cookie.value = ""
+-    formExpanded.value = false
+-  } catch (e) {
+-    console.error("Failed to create task:", e)
++const handleCreate = async () => {
++  if (!courseUrl.value.trim() || !cookie.value.trim() || creating.value) return;
++  creating.value = true;
++  try {
++    const task = await createTask(courseUrl.value.trim(), cookie.value.trim());
++    upsertTask(task);
++    courseUrl.value = "";
++    cookie.value = "";
++  } catch (e) {
++    console.error("Failed to create task:", e);
++  } finally {
++    creating.value = false;
++  }
++};
++
++onEvent((event) => {
++  if (event.type === "init") {
++    tasks.value = (event.data?.tasks || []) as Task[];
++    loading.value = false;
++    return;
++  }
++
++  if (event.type === "task_created" || event.type === "task_updated") {
++    upsertTask(event.data as Task);
++    return;
++  }
++
++  if (event.type === "task_deleted") {
++    removeTask(event.data.id as string);
+   }
+-}
++});
+ 
+-function shortenUrl(url: string): string {
+-  try {
+-    const u = new URL(url)
+-    const id = u.pathname.split("/").pop() || ""
+-    return `${u.hostname}/.../${id}`
+-  } catch {
+-    return url.length > 40 ? url.slice(0, 37) + "..." : url
++onMounted(() => {
++  if (threeCanvasRef.value && !threeInitialized.value) {
++    three.init(threeCanvasRef.value);
++    renderer.setIsActive(true);
++    animations.init();
++    threeInitialized.value = true;
+   }
+-}
++
++  loadTasks();
++
++  pollTimer = setInterval(() => {
++    if (!connected.value) {
++      loadTasks();
++    }
++  }, 5000);
++});
+ 
+-function formatTime(iso: string): string {
+-  const d = new Date(iso)
+-  return d.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })
+-}
+-
+-function goToTask(id: string) {
+-  router.push(`/task/${id}`)
+-}
+-
+-onMounted(loadTasks)
+-
+-setInterval(() => {
+-  if (!connected.value) loadTasks()
+-}, 5000)
++onUnmounted(() => {
++  if (pollTimer) {
++    clearInterval(pollTimer);
++    pollTimer = null;
++  }
++  disconnect();
++  animations.destroy();
++  three.destroy();
++});
+ </script>
+ 
+ <template>
+-  <div class="dashboard">
+-    <!-- Hero Section -->
+-    <section class="dashboard-hero">
+-      <h1 class="dashboard-title">雨课堂自动刷课</h1>
+-      <p class="dashboard-subtitle">
+-        自动播放课程视频 · 2倍速静音 · 多任务并发
+-      </p>
+-      <div class="dashboard-status">
+-        <span class="status-dot" :class="{ 'status-dot--online': connected }"></span>
+-        {{ connected ? "实时连接" : "离线模式" }}
+-      </div>
+-    </section>
+-
+-    <!-- Create Task Form -->
+-    <section class="dashboard-create">
+-      <HologramBox v-if="!formExpanded">
+-        <div class="create-trigger" @click="formExpanded = true">
+-          <span class="create-trigger-icon">+</span>
+-          <span class="create-trigger-text">新建刷课任务</span>
+-        </div>
+-      </HologramBox>
+-
+-      <HologramBox v-else>
+-        <template #title>新建任务</template>
+-        <form class="create-form" @submit.prevent="handleCreate">
+-          <div class="create-field">
+-            <label>课程 URL</label>
+-            <input
+-              v-model="courseUrl"
+-              type="text"
+-              placeholder="https://www.yuketang.cn/v2/web/studentLog/..."
+-              required
+-            />
+-          </div>
+-          <div class="create-field">
+-            <label>Session ID</label>
+-            <input
+-              v-model="cookie"
+-              type="text"
+-              placeholder="你的 sessionid cookie 值"
+-              required
+-            />
+-          </div>
+-          <div class="create-actions">
+-            <button type="submit" class="btn-create">开始刷课</button>
+-            <button type="button" class="btn-cancel" @click="formExpanded = false">取消</button>
+-          </div>
+-        </form>
+-      </HologramBox>
+-    </section>
+-
+-    <!-- Stats -->
+-    <section class="dashboard-stats" v-if="tasks.length > 0">
+-      <HologramBox>
+-        <div class="stats-grid">
+-          <div class="stat-item">
+-            <span class="stat-value">{{ tasks.length }}</span>
+-            <span class="stat-label">总任务</span>
+-          </div>
+-          <div class="stat-item">
+-            <span class="stat-value">{{ tasks.filter(t => t.status === 'running').length }}</span>
+-            <span class="stat-label">运行中</span>
+-          </div>
+-          <div class="stat-item">
+-            <span class="stat-value">{{ tasks.filter(t => t.status === 'completed').length }}</span>
+-            <span class="stat-label">已完成</span>
+-          </div>
+-          <div class="stat-item">
+-            <span class="stat-value">{{ tasks.reduce((sum, t) => sum + t.progress.completed_count, 0) }}</span>
+-            <span class="stat-label">视频总数</span>
+-          </div>
++  <div class="home-wrapper">
++    <ScrollIcon />
++    <Layout>
++      <div class="intro-wrapper">
++        <div class="intro-sticky intro-sticky-visible">
++          <canvas class="three-canvas" ref="threeCanvasRef"></canvas>
++          <About :spacer-ref="aboutSpacerRef" :summary="summary" :connected="connected" :active-task="activeTask" />
++        </div>
++        <Hero
++          class="intro-hero"
++          id="hero"
++          :connected="connected"
++          :summary="summary"
++          :course-url="courseUrl"
++          :cookie="cookie"
++          :creating="creating"
++          @update:course-url="courseUrl = $event"
++          @update:cookie="cookie = $event"
++          @submit="handleCreate"
++        />
++        <div class="intro-wrapper-spacer"></div>
++        <div class="about-spacer" ref="aboutSpacerRef" id="about"></div>
++      </div>
++      <Projects id="projects" :tasks="sortedTasks" :loading="loading" />
++      <div class="home-contact">
++        <Contact id="contact" :summary="summary" :connected="connected" :active-task="activeTask" />
++      </div>
++      <footer class="home-footer">
++        <div class="home-footer-copy">YuketangAutoPlayer x portfolio-2025 interaction system</div>
++        <div class="home-footer-copy">任务进度、视频扫描和播放状态均由 FastAPI/WebSocket 驱动。</div>
+-      </HologramBox>
+-    </section>
+- 
+-    <!-- Task List -->
+-    <section class="dashboard-tasks">
+-      <div v-if="loading" class="loading-text">加载中...</div>
+- 
+-      <div v-else-if="tasks.length === 0" class="empty-state">
+-        <div class="empty-icon">📋</div>
+-        <div class="empty-text">还没有任务</div>
+-        <div class="empty-hint">点击上方「新建刷课任务」开始</div>
+-      </div>
+- 
+-      <div v-else class="task-list">
+-        <HologramBox
+-          v-for="task in tasks"
+-          :key="task.id"
+-          class="task-item"
+-          :class="{ 'task-item--clickable': true }"
+-          @click="goToTask(task.id)"
+-        >
+-          <div class="task-header">
+-            <StatusBadge :status="task.status" />
+-            <span class="task-time">{{ formatTime(task.created_at) }}</span>
+-          </div>
+-          <div class="task-url">{{ shortenUrl(task.course_url) }}</div>
+- 
+-          <!-- Progress for running tasks -->
+-          <div v-if="task.status === 'running'" class="task-progress">
+-            <ProgressCount
+-              :percent="task.progress.current_percent"
+-              :label="task.progress.current_title || '准备中'"
+-            />
+-            <div class="task-meta">
+-              视频 {{ task.progress.stats.videos || 0 }} ·
+-              待刷 {{ task.progress.stats.pending || 0 }} ·
+-              已完成 {{ task.progress.completed_count }}
+-            </div>
+-          </div>
+- 
+-          <div v-if="task.progress.stats.videos > 0 && task.status !== 'running'" class="task-meta">
+-            视频 {{ task.progress.stats.videos }} ·
+-            已完成 {{ task.progress.completed_count }}
+-          </div>
+- 
+-          <div v-if="task.error_message" class="task-error">{{ task.error_message }}</div>
+-        </HologramBox>
+-      </div>
+-    </section>
++      </footer>
++    </Layout>
++    <HeaderHome />
+   </div>
+ </template>
+ 
+ <style scoped lang="scss">
+-.dashboard {
+-  display: flex;
+-  flex-direction: column;
+-  gap: var(--space-xl);
+-  padding-bottom: var(--space-xxl);
+-  animation: fadeIn 0.6s ease;
++.three-canvas {
++  width: calc(var(--svw) * 100);
++  height: calc(var(--lvh) * 100);
++  max-height: calc(var(--lvh) * 100);
++  position: relative;
++  overflow: hidden;
+ }
+ 
+-@keyframes fadeIn {
+-  from { opacity: 0; transform: translateY(12px); }
+-  to { opacity: 1; transform: translateY(0); }
++.home-wrapper {
++  transform-origin: center center;
+ }
+ 
+-/* Hero */
+-.dashboard-hero {
+-  text-align: center;
+-  padding: var(--space-xxl) 0;
++.home-contact {
++  width: 100%;
++  min-height: calc(var(--lvh) * 100);
++  max-height: calc(var(--lvh) * 100);
+ }
+ 
+-.dashboard-title {
+-  font-size: var(--font-size-title-lg);
+-  font-weight: 900;
+-  letter-spacing: 0.02em;
+-  color: var(--color-text-primary);
+-  margin: 0 0 var(--space-sm);
+-  text-shadow: 0 0 40px rgba(52, 188, 253, 0.3);
++.home-footer {
++  width: 100%;
++  padding: var(--space-xxl) var(--space-outer);
++  display: flex;
++  flex-direction: column;
++  gap: var(--space-xs);
++  text-align: center;
++  color: var(--color-text-300);
++  font-size: var(--font-size-sm);
+ }
+ 
+-.dashboard-subtitle {
+-  font-size: var(--font-size-lg);
+-  color: var(--color-text-secondary);
+-  margin: 0 0 var(--space-md);
++.about-spacer {
++  max-height: calc(var(--lvh) * 250);
++  min-height: calc(var(--lvh) * 250);
+ }
+ 
+-.dashboard-status {
+-  display: inline-flex;
+-  align-items: center;
+-  gap: 6px;
+-  font-size: var(--font-size-sm);
+-  color: var(--color-text-muted);
+-  padding: 4px 12px;
+-  border-radius: 999px;
+-  background: rgba(52, 188, 253, 0.08);
+-  border: 1px solid var(--color-border);
++.intro-wrapper {
++  width: 100%;
++  display: flex;
++  flex-direction: column;
+ }
+ 
+-.status-dot {
+-  width: 8px;
+-  height: 8px;
+-  border-radius: 50%;
+-  background: var(--color-error);
++ .intro-wrapper-spacer {
++   display: none;
+ 
+-  &--online {
+-    background: var(--color-success);
+-    box-shadow: 0 0 8px rgba(52, 211, 153, 0.5);
++   @include mixins.mq("md") {
++     display: block;
++     height: 200px;
++   }
++ }
++
++.intro-hero {
++  position: absolute;
++  top: 0;
++  left: 0;
++  width: 100%;
++  max-height: calc(var(--lvh) * 100);
++  min-height: calc(var(--lvh) * 100);
++  overflow: hidden;
++}
++
++.intro-sticky {
++  top: 0;
++  left: 0;
++  width: 100%;
++  max-height: calc(var(--lvh) * 100);
++  min-height: calc(var(--lvh) * 100);
++  overflow: hidden;
++  z-index: -1;
++  display: flex;
++  align-items: flex-end;
++
++  &-visible {
++    position: sticky;
+   }
+ }
+-
+-/* Create Form */
+-.create-trigger {
+-  display: flex;
+-  align-items: center;
+-  gap: var(--space-sm);
+-  padding: var(--space-sm) var(--space-md);
+-  cursor: pointer;
+-  color: var(--color-text-primary);
+-  font-weight: 600;
+-}
+-
+-.create-trigger-icon {
+-  font-size: 24px;
+-  color: var(--color-accent);
+-}
+- 
+-.create-form {
+-  display: flex;
+-  flex-direction: column;
+-  gap: var(--space-md);
+-}
+- 
+-.create-field {
+-  display: flex;
+-  flex-direction: column;
+-  gap: 6px;
+- 
+-  label {
+-    font-size: var(--font-size-sm);
+-    color: var(--color-text-secondary);
+-    font-weight: 500;
+-  }
+- 
+-  input {
+-    width: 100%;
+-    padding: var(--space-sm) var(--space-md);
+-    background: rgba(255, 255, 255, 0.04);
+-    border: 1px solid var(--color-border);
+-    border-radius: var(--radius-sm);
+-    color: var(--color-text-primary);
+-    font-size: var(--font-size-sm);
+- 
+-    &:focus {
+-      outline: none;
+-      border-color: var(--color-accent);
+-    }
+- 
+-    &::placeholder {
+-      color: var(--color-text-muted);
+-    }
+-  }
+-}
+- 
+-.create-actions {
+-  display: flex;
+-  gap: var(--space-sm);
+-}
+- 
+-.btn-create,
+-.btn-cancel {
+-  padding: var(--space-sm) var(--space-md);
+-  border-radius: var(--radius-sm);
+-  font-weight: 600;
+-  cursor: pointer;
+-  transition: all 0.2s;
+-  border: 1px solid transparent;
+-}
+- 
+-.btn-create {
+-  background: var(--color-accent);
+-  color: var(--color-bg-primary);
+- 
+-  &:hover {
+-    background: var(--color-accent-hover);
+-  }
+-}
+- 
+-.btn-cancel {
+-  background: transparent;
+-  color: var(--color-text-secondary);
+-  border-color: var(--color-border);
+- 
+-  &:hover {
+-    border-color: var(--color-border-light);
+-  }
+-}
+- 
+-/* Stats */
+-.stats-grid {
+-  display: grid;
+-  grid-template-columns: repeat(2, 1fr);
+-  gap: var(--space-md);
+-
+-  @media (min-width: 768px) {
+-    grid-template-columns: repeat(4, 1fr);
+-  }
+-}
+- 
+-.stat-item {
+-  text-align: center;
+-}
+- 
+-.stat-value {
+-  display: block;
+-  font-size: var(--font-size-title-md);
+-  font-weight: 800;
+-  color: var(--color-accent);
+-  margin-bottom: 4px;
+-}
+- 
+-.stat-label {
+-  font-size: var(--font-size-sm);
+-  color: var(--color-text-muted);
+-}
+- 
+-/* Task List */
+-.loading-text {
+-  text-align: center;
+-  padding: var(--space-xxl);
+-  color: var(--color-text-muted);
+-}
+- 
+-.empty-state {
+-  text-align: center;
+-  padding: var(--space-xxl) var(--space-lg);
+-}
+- 
+-.empty-icon {
+-  font-size: 48px;
+-  margin-bottom: var(--space-md);
+-}
+- 
+-.empty-text {
+-  font-size: var(--font-size-xl);
+-  font-weight: 600;
+-  color: var(--color-text-secondary);
+-  margin-bottom: var(--space-xs);
+-}
+- 
+-.empty-hint {
+-  font-size: var(--font-size-sm);
+-  color: var(--color-text-muted);
+-}
+- 
+-.task-list {
+-  display: flex;
+-  flex-direction: column;
+-  gap: var(--space-sm);
+-}
+- 
+-.task-item {
+-  cursor: pointer;
+-  transition: transform 0.2s ease;
+- 
+-  &:hover {
+-    transform: translateY(-2px);
+-  }
+-}
+- 
+-.task-header {
+-  display: flex;
+-  justify-content: space-between;
+-  align-items: center;
+-  margin-bottom: var(--space-sm);
+-}
+- 
+-.task-time {
+-  font-size: var(--font-size-xs);
+-  color: var(--color-text-muted);
+-}
+- 
+-.task-url {
+-  font-size: var(--font-size-sm);
+-  color: var(--color-text-secondary);
+-  margin-bottom: var(--space-sm);
+-  font-family: "SF Mono", "Fira Code", monospace;
+-}
+- 
+-.task-progress {
+-  margin-top: var(--space-sm);
+-}
+- 
+-.task-meta {
+-  font-size: var(--font-size-xs);
+-  color: var(--color-text-muted);
+-  margin-top: var(--space-xs);
+-}
+- 
+-.task-error {
+-  margin-top: var(--space-sm);
+-  padding: var(--space-xs) var(--space-sm);
+-  background: rgba(248, 113, 113, 0.1);
+-  color: var(--color-error);
+-  border-radius: var(--radius-sm);
+-  font-size: var(--font-size-xs);
+-}
+ </style>
+diff --git a/src/features/home/components/ProgressCount.vue b/src/features/home/components/ProgressCount.vue
+index 79a79be..6fac438 100644
+--- a/src/features/home/components/ProgressCount.vue
++++ b/src/features/home/components/ProgressCount.vue
+@@ -1,56 +1,67 @@
+ <script setup lang="ts">
+-import { computed } from "vue"
++import { computed, onBeforeUnmount, ref, watch } from "vue";
++import gsap from "gsap";
+ 
+ const props = defineProps<{
+-  percent: number
+-  label?: string
+-}>()
++  percent: number;
++  label?: string;
++}>();
+ 
+-const displayPercent = computed(() => Math.round(props.percent))
++const animatedValue = ref(props.percent);
++
++watch(
++  () => props.percent,
++  (value) => {
++    gsap.to(animatedValue, {
++      value,
++      duration: 0.45,
++      ease: "power2.out",
++    });
++  },
++  { immediate: true },
++);
++
++onBeforeUnmount(() => {
++  gsap.killTweensOf(animatedValue);
++});
++
++const displayPercent = computed(() => Math.round(animatedValue.value));
+ </script>
+ 
+ <template>
+   <div class="progress-count">
+     <div class="progress-count-info" v-if="label">
+       <span class="progress-count-label">{{ label }}</span>
+-      <span class="progress-count-percentage">{{ displayPercent }}%</span>
++      <span class="progress-count-percentage">{{ Math.max(0, Math.min(100, displayPercent)) }}%</span>
+     </div>
+     <div class="progress-count-bar">
+       <div
+         class="progress-count-bar-fill"
+-        :style="{ width: `${displayPercent}%` }"
+-      ></div>
++        :style="{ width: `${Math.max(0, Math.min(100, displayPercent))}%` }"
++      ></div>
+     </div>
+   </div>
+ </template>
+ 
+ <style scoped lang="scss">
+ .progress-count {
+   width: 100%;
++  color: var(--color-text-cyan-400);
+ }
+ 
+ .progress-count-info {
+   display: flex;
+   justify-content: space-between;
+   align-items: center;
+-  margin-bottom: var(--space-xxs);
++  margin-bottom: var(--space-xs);
+ }
+ 
+ .progress-count-label {
+-  font-size: var(--font-size-xs);
+-  color: var(--color-text-secondary);
++  font-size: var(--font-size-sm);
++  color: var(--color-text-cyan-300);
+   overflow: hidden;
+   text-overflow: ellipsis;
+   white-space: nowrap;
+   max-width: 70%;
+ }
+ 
+ .progress-count-percentage {
+   font-size: var(--font-size-sm);
+   font-weight: 700;
+   color: var(--color-text-cyan-400);
+   font-family: "ProFontWindows", monospace;
+ }
+ 
+ .progress-count-bar {
+   width: 100%;
+-  height: 3px;
++  height: 2px;
+   border-radius: var(--radius-md);
+-  background-color: var(--color-progress-bg);
++  background-color: rgba(225, 245, 255, 0.18);
+   overflow: hidden;
+ }
+ 
+ .progress-count-bar-fill {
+   height: 100%;
+   border-radius: var(--radius-md);
+-  background: linear-gradient(90deg, var(--color-accent), var(--color-success));
++  background: linear-gradient(90deg, var(--color-cyan-400), var(--color-white-400));
+   transition: width 0.5s ease;
+ }
+ </style>
+diff --git a/src/features/home/components/Projects.vue b/src/features/home/components/Projects.vue
+index 8c4ea9f..7faf6e1 100644
+--- a/src/features/home/components/Projects.vue
++++ b/src/features/home/components/Projects.vue
+@@ -1,23 +1,18 @@
+ <script setup lang="ts">
+-import { ref, watch, onMounted } from "vue";
+-import { previews } from "../../../content/projects/previews";
+-import { locale } from "../../../i18n/store";
+-import PreviewCard from "../../projects/components/PreviewCard.vue";
++import TaskCard from "../../../components/TaskCard.vue";
+ import NotchSection from "../../../components/NotchSection.vue";
+ import Banner from "../../../components/Banner.vue";
+-import { t } from "../../../i18n/utils/translate";
+-import { isFeatureEnabled } from "../../../utils/features";
+-
+-import type { ProjectPreview } from "../../../content/types";
+-
+-const loadedPreviews = ref<ProjectPreview[] | null>(null);
+-
+-const emit = defineEmits<{
+-  (e: "loaded", previews: ProjectPreview[]): void;
+-}>();
++import type { Task } from "../../../types/task";
+ 
+-const loadPreviews = async () => {
+-  if (!locale.value) return;
+-  const func = previews[locale.value as keyof typeof previews];
+-  if (!func) return;
+-  const module = await func();
+-  loadedPreviews.value = module.default;
+-  emit("loaded", module.default);
+-};
++defineProps<{
++  tasks: Task[];
++  loading: boolean;
++}>();
+ </script>
+ 
+ <template>
+   <div class="projects">
+     <NotchSection class="projects-notch-start" />
+     <NotchSection class="projects-notch-end" />
+     <div class="grid">
+       <div class="projects-title">
+-        <Banner class="projects-title-banner" :copy="t('selected')" size="sm" animated />
+-        <h2 class="projects-title-copy">{{ t("projects") }}</h2>
++        <Banner class="projects-title-banner" copy="Live Queue" size="sm" animated />
++        <h2 class="projects-title-copy">任务舰队</h2>
+       </div>
+     </div>
+     <div class="grid">
+       <div class="projects-cards">
+-        <PreviewCard v-for="preview in loadedPreviews" :key="preview.title" :preview="preview" />
+-        <PreviewCard v-if="isFeatureEnabled('startProject')" />
++        <div v-if="loading" class="projects-empty">正在同步任务列表...</div>
++        <div v-else-if="tasks.length === 0" class="projects-empty">暂无任务，先从首页控制台发起一个刷课任务。</div>
++        <TaskCard v-else v-for="task in tasks" :key="task.id" :task="task" />
+       </div>
+     </div>
+   </div>
+@@ -89,6 +84,20 @@
+     @include mixins.mq("xl") {
+       grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+     }
++  }
++
++  &-empty {
++    grid-column: 1 / -1;
++    min-height: 240px;
++    display: flex;
++    align-items: center;
++    justify-content: center;
++    border: 2px dashed var(--color-grayscale-500);
++    border-radius: var(--radius-lg);
++    background: rgba(255, 255, 255, 0.42);
++    color: var(--color-text-300);
++    font-size: var(--font-size-lg);
++    padding: var(--space-lg);
++    text-align: center;
+   }
+ }
+ </style>
+diff --git a/src/main.ts b/src/main.ts
+index 2836ca2..7dc0cb7 100644
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -1,8 +1,9 @@
+ import { createApp } from "vue";
+ import "./assets/styles/index.scss";
+ import App from "./App.vue";
++import router from "./router";
+ import gsap from "gsap";
+ import ScrollTrigger from "gsap/ScrollTrigger";
+ 
+ gsap.registerPlugin(ScrollTrigger);
+ 
+-createApp(App).mount("#app");
++createApp(App).use(router).mount("#app");
+diff --git a/src/types/dashboard.ts b/src/types/dashboard.ts
+new file mode 100644
+index 0000000..e5e1f58
+--- /dev/null
++++ b/src/types/dashboard.ts
+@@ -0,0 +1,11 @@
++export interface DashboardSummary {
++  totalTasks: number;
++  runningTasks: number;
++  completedTasks: number;
++  failedTasks: number;
++  cancelledTasks: number;
++  totalVideos: number;
++  pendingVideos: number;
++  finishedVideos: number;
++  totalCompleted: number;
++  overallPercent: number;
++}
