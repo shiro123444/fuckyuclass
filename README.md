@@ -6,27 +6,27 @@
 
 ### 首页
 
-![首页](img/screenshots/home.png)
+![首页](img/screenshots/home.png?raw=1)
 
 ### 课程桌面启动
 
-![课程桌面启动](img/screenshots/screen-boot.png)
+![课程桌面启动](img/screenshots/screen-boot.png?raw=1)
 
 ### 课程投递
 
-![课程投递](img/screenshots/course-desktop.png)
+![课程投递](img/screenshots/course-desktop.png?raw=1)
 
 ### 排队队列
 
-![排队队列](img/screenshots/queue-panel.png)
+![排队队列](img/screenshots/queue-panel.png?raw=1)
 
 ### 任务详情
 
-![任务详情](img/screenshots/task-detail.png)
+![任务详情](img/screenshots/task-detail.png?raw=1)
 
 ### 底部操作区
 
-![底部操作区](img/screenshots/actions.png)
+![底部操作区](img/screenshots/actions.png?raw=1)
 
 ## 功能
 
