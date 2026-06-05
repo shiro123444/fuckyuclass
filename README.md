@@ -1,4 +1,4 @@
-# fuckyuclass
+# autoyuclass
 
 草飞雨课堂是一套带 Web 控制台的雨课堂自动刷课工具。后端使用 FastAPI + Selenium 执行课程任务，前端提供课程投递、扫码登录、任务排队、实时进度、日志和多用户隔离视图。
 
